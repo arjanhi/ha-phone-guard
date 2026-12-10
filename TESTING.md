@@ -25,8 +25,10 @@ Use `aarch64` for the ARM64 build. GitHub Actions runs the unit tests, Docker
 build and smoke test on native amd64 and ARM64 runners. The smoke test starts
 the actual image and Asterisk daemon, verifies both PJSIP endpoints and the
 restricted dialplan loaded, verifies policy readability and private SIP options
-as the Asterisk user even with a 0700 data mount, and exercises two real AGI decisions using local
-channels. Its network is disabled and the provider is a dummy loopback address;
+as the Asterisk user even with a 0700 data mount, and exercises incoming and outgoing AGI decisions.
+Outgoing attempts use local Asterisk channels; incoming attempts send actual
+SIP INVITEs from the configured loopback provider, checking PJSIP endpoint
+identification and both allowed and denied incoming policy decisions. Its network is disabled and the provider is a dummy loopback address;
 no external phone calls are possible. It does not test a completed call or RTP.
 
 ## Release checklist

@@ -74,6 +74,10 @@ grep -q 'phone_guard.py' <<< "$plan"
 plan=$(docker exec "$name" asterisk -rx 'dialplan show from-provider')
 grep -q 'phone_guard.py' <<< "$plan"
 
+# Send real SIP INVITEs from the configured provider's loopback address.
+# This exercises PJSIP endpoint identification as well as the incoming AGI.
+docker exec -i "$name" python3 - < "$root/scripts/smoke_incoming_sip.py"
+
 # Exercise the actual outgoing dialplan with local channels. Even the allowed
 # case can only attempt loopback, and does NOT need a successful SIP call.
 # Originate may return nonzero because the dialed call intentionally never answers.
@@ -90,8 +94,10 @@ try: rows = [json.loads(line) for line in p.read_text().splitlines()]
 except ValueError: raise SystemExit(1)
 assert any(r["direction"] == "outgoing" and r["number"] == "+31611111111" and not r["allowed"] and not r["dial_number"] for r in rows)
 assert any(r["direction"] == "outgoing" and r["number"] == "+31612345678" and r["allowed"] and r["dial_number"] == "+31612345678" for r in rows)
+assert any(r["direction"] == "incoming" and r["number"] == "+31611111111" and not r["allowed"] and not r["dial_number"] for r in rows)
+assert any(r["direction"] == "incoming" and r["number"] == "+31612345678" and r["allowed"] and not r["dial_number"] for r in rows)
 ' >/dev/null 2>&1; then
-        echo 'Asterisk startup, PJSIP endpoint loading and real outgoing AGI decisions passed.'
+        echo 'Asterisk startup, PJSIP endpoint loading and real incoming and outgoing AGI decisions passed.'
         exit 0
     fi
     sleep 1
