@@ -17,6 +17,8 @@ not an identity-verification system.
 - Default-deny dialplan for both directions.
 - Exact normalized-number matching only; no wildcard/prefix allow entries.
 - Separate Asterisk contexts for the phone and provider.
+- Provider endpoint uses source-IP identification; restricted caller-ID presentation is rejected.
+- Dialplan resets permission before every AGI invocation and checks AGISTATUS.
 - SIP REFER transfers disabled on both endpoints.
 - Runtime Python policy contains no SIP passwords.
 - Policy load errors fail closed.

@@ -55,7 +55,7 @@ configuration:
     description: Optional explicit SIP From domain required by some providers.
   provider_match:
     name: Provider source matches
-    description: Optional provider IPs/CIDRs/hostnames for inbound endpoint identification.
+    description: Trusted provider IPs/CIDRs/hostnames for inbound SIP. Empty uses provider_host DNS.
   outbound_format:
     name: Outbound number format
     description: Format sent to the provider after allowlist checking.

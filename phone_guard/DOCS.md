@@ -1,6 +1,6 @@
 # Phone Guard setup guide
 
-Phone Guard turns Home Assistant OS/Supervised into a deliberately restricted
+Phone Guard turns Home Assistant OS into a deliberately restricted
 SIP gateway using Asterisk/PJSIP. It is designed for one local SIP phone and
 one generic UDP SIP trunk/provider.
 
@@ -11,7 +11,10 @@ in `incoming_numbers`. An outgoing call is sent to the provider only when the
 normalized destination is present in either `outgoing_numbers` or
 `emergency_numbers`.
 
-There is no unrestricted fallback route.
+There is no unrestricted fallback route. Incoming calls with restricted or
+unknown caller-ID presentation are rejected even if a hidden number is available.
+The allowed emergency/special-number list does not guarantee emergency service
+reachability; keep a separate phone for emergencies and never test by calling 112.
 
 ## Important limitations
 
@@ -48,9 +51,11 @@ provider_match: []
 
 `provider_auth_username` falls back to `provider_username` when blank.
 
-If the provider does not return inbound calls using the `line` parameter from
-Asterisk's registration, add the provider's inbound IP address(es), CIDR(s), or
-resolvable hostname(s) to `provider_match`, for example:
+Since 0.1.1 the provider endpoint is identified by its signaling source IP,
+not by a SIP username or registration `line` parameter. An empty `provider_match`
+uses the DNS addresses of `provider_host`. If your provider sends incoming calls
+from other signaling servers, explicitly configure the provider's inbound IP
+addresses, narrow CIDRs or resolvable hostnames in `provider_match`, for example:
 
 ```yaml
 provider_match:
@@ -69,7 +74,9 @@ provider_match:
   - "203.0.113.0/24"
 ```
 
-Keep `provider_match` as narrow as your provider permits.
+Keep `provider_match` as narrow as your provider permits. Do not use a catch-all
+network or a local client network. Source-IP matching does not authenticate the
+caller ID itself.
 
 ## 2. Configure the local SIP phone
 

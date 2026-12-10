@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import tempfile
 from typing import Any
 
 from guard import normalize_number
@@ -24,7 +25,7 @@ class ConfigError(ValueError):
 
 def _scalar(value: Any, field: str, *, allow_empty: bool = True) -> str:
     text = "" if value is None else str(value)
-    if "\r" in text or "\n" in text or ";" in text:
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text) or ";" in text:
         raise ConfigError(f"{field} contains an unsupported control/comment character")
     if not allow_empty and not text:
         raise ConfigError(f"{field} must not be empty")
@@ -63,11 +64,20 @@ def _password(value: Any, field: str, *, required: bool = False) -> str:
     return text
 
 
+def _boolean(value: Any, field: str) -> bool:
+    if type(value) is not bool:
+        raise ConfigError(f"{field} must be a boolean")
+    return value
+
+
+def _integer(value: Any, field: str) -> int:
+    if type(value) is not int:
+        raise ConfigError(f"{field} must be an integer")
+    return value
+
+
 def _port(value: Any, field: str) -> int:
-    try:
-        port = int(value)
-    except (TypeError, ValueError) as exc:
-        raise ConfigError(f"{field} must be an integer") from exc
+    port = _integer(value, field)
     if not 1 <= port <= 65535:
         raise ConfigError(f"{field} must be between 1 and 65535")
     return port
@@ -94,6 +104,21 @@ def _provider_matches(value: Any) -> list[str]:
         text = _scalar(item, "provider_match item", allow_empty=False).strip()
         if not MATCH_RE.fullmatch(text):
             raise ConfigError(f"Invalid provider_match value: {text}")
+        if "/" in text:
+            try:
+                network = ipaddress.ip_network(text, strict=False)
+            except ValueError as exc:
+                raise ConfigError(f"Invalid provider_match CIDR: {text}") from exc
+            if network.prefixlen == 0:
+                raise ConfigError("provider_match must not allow every source address")
+        else:
+            try:
+                address = ipaddress.ip_address(text)
+            except ValueError:
+                _host(text, "provider_match item")
+            else:
+                if address.is_unspecified:
+                    raise ConfigError("provider_match must not use an unspecified address")
         result.append(text)
     return result
 
@@ -120,8 +145,8 @@ def _allow_map(entries: Any, country_code: str, field: str) -> dict[str, str]:
 
 def validate_options(options: dict[str, Any]) -> dict[str, Any]:
     country_code = str(options.get("country_code", "31")).strip()
-    if not re.fullmatch(r"[0-9]{1,4}", country_code):
-        raise ConfigError("country_code must contain 1-4 digits")
+    if not re.fullmatch(r"[1-9][0-9]{0,2}", country_code):
+        raise ConfigError("country_code must contain 1-3 digits and not start with zero")
 
     phone_extension = str(options.get("phone_extension", "1001")).strip()
     if not re.fullmatch(r"[0-9]{2,10}", phone_extension):
@@ -135,8 +160,8 @@ def validate_options(options: dict[str, Any]) -> dict[str, Any]:
 
     provider_host = _host(options.get("provider_host", ""), "provider_host")
     provider_port = _port(options.get("provider_port", 5060), "provider_port")
-    provider_registration = bool(options.get("provider_registration", True))
-    provider_auth_enabled = bool(options.get("provider_auth_enabled", True))
+    provider_registration = _boolean(options.get("provider_registration", True), "provider_registration")
+    provider_auth_enabled = _boolean(options.get("provider_auth_enabled", True), "provider_auth_enabled")
     provider_username = _sip_uri_user(options.get("provider_username", ""), "provider_username")
     provider_auth_username = _auth_user(
         options.get("provider_auth_username", ""), "provider_auth_username"
@@ -163,8 +188,14 @@ def validate_options(options: dict[str, Any]) -> dict[str, Any]:
     sip_listen_port = _port(options.get("sip_listen_port", 5060), "sip_listen_port")
     rtp_start = _port(options.get("rtp_port_start", 10000), "rtp_port_start")
     rtp_end = _port(options.get("rtp_port_end", 10020), "rtp_port_end")
+    if rtp_start < 1024 or rtp_end < 1024:
+        raise ConfigError("RTP ports must be at least 1024")
     if rtp_end < rtp_start:
         raise ConfigError("rtp_port_end must be greater than or equal to rtp_port_start")
+    if rtp_start % 2 or rtp_end - rtp_start < 2:
+        raise ConfigError("RTP range must start at an even port and span at least 3 ports")
+    if rtp_start <= sip_listen_port <= rtp_end:
+        raise ConfigError("SIP port must not overlap the RTP range")
     if rtp_end - rtp_start > 1000:
         raise ConfigError("RTP range is unexpectedly large; keep it at 1000 ports or fewer")
 
@@ -172,10 +203,7 @@ def validate_options(options: dict[str, Any]) -> dict[str, Any]:
     if outbound_format not in {"e164_plus", "e164_no_plus", "national"}:
         raise ConfigError("Unsupported outbound_format")
 
-    try:
-        call_timeout = int(options.get("call_timeout_seconds", 60))
-    except (TypeError, ValueError) as exc:
-        raise ConfigError("call_timeout_seconds must be an integer") from exc
+    call_timeout = _integer(options.get("call_timeout_seconds", 60), "call_timeout_seconds")
     if not 5 <= call_timeout <= 600:
         raise ConfigError("call_timeout_seconds must be between 5 and 600")
 
@@ -212,9 +240,9 @@ def validate_options(options: dict[str, Any]) -> dict[str, Any]:
         "incoming": _allow_map(options.get("incoming_numbers", []), country_code, "incoming_numbers"),
         "outgoing": _allow_map(options.get("outgoing_numbers", []), country_code, "outgoing_numbers"),
         "emergency": _allow_map(options.get("emergency_numbers", []), country_code, "emergency_numbers"),
-        "log_calls": bool(options.get("log_calls", True)),
-        "home_assistant_events": bool(options.get("home_assistant_events", True)),
-        "home_assistant_sensors": bool(options.get("home_assistant_sensors", True)),
+        "log_calls": _boolean(options.get("log_calls", True), "log_calls"),
+        "home_assistant_events": _boolean(options.get("home_assistant_events", True), "home_assistant_events"),
+        "home_assistant_sensors": _boolean(options.get("home_assistant_sensors", True), "home_assistant_sensors"),
     }
 
 
@@ -224,7 +252,7 @@ def build_pjsip(config: dict[str, Any]) -> str:
         "",
         "[global]",
         "type=global",
-        "user_agent=HomeAssistant-PhoneGuard/0.1.0",
+        "user_agent=HomeAssistant-PhoneGuard/0.1.1",
         "",
         "[transport-udp]",
         "type=transport",
@@ -248,6 +276,7 @@ def build_pjsip(config: dict[str, Any]) -> str:
             "type=endpoint",
             "transport=transport-udp",
             "context=from-phone",
+            "identify_by=username",
             "disallow=all",
             "allow=alaw",
             "allow=ulaw",
@@ -296,8 +325,7 @@ def build_pjsip(config: dict[str, Any]) -> str:
                 "fatal_retry_interval=300",
                 "max_retries=20",
                 "auth_rejection_permanent=no",
-                "line=yes",
-                "endpoint=provider",
+                "line=no",
             ]
         )
         if config["provider_auth_enabled"]:
@@ -330,6 +358,7 @@ def build_pjsip(config: dict[str, Any]) -> str:
             "type=endpoint",
             "transport=transport-udp",
             "context=from-provider",
+            "identify_by=ip",
             "disallow=all",
             "allow=alaw",
             "allow=ulaw",
@@ -350,10 +379,9 @@ def build_pjsip(config: dict[str, Any]) -> str:
     if config["provider_from_domain"]:
         lines.append(f"from_domain={config['provider_from_domain']}")
 
-    if config["provider_match"]:
-        lines.extend(["", "; Explicit provider source identification", "[provider]", "type=identify", "endpoint=provider"])
-        for match in config["provider_match"]:
-            lines.append(f"match={match}")
+    lines.extend(["", "; Provider source identification (IP/hostname only)", "[provider]", "type=identify", "endpoint=provider"])
+    for match in config["provider_match"] or [host]:
+        lines.append(f"match={match}")
 
     lines.append("")
     return "\n".join(lines)
@@ -372,9 +400,13 @@ clearglobalvars=no
 [from-phone]
 ; This is the only context reachable by the authenticated local SIP phone.
 ; Every destination goes through the Python exact allowlist before Dial().
+exten => h,1,NoOp(Phone Guard call ended)
 exten => _.,1,NoOp(Phone Guard outgoing request to ${{EXTEN}})
- same => n,AGI(phone_guard.py,check,out,${{EXTEN}})
- same => n,GotoIf($[\"${{PG_ALLOWED}}\"=\"1\"]?allowed:blocked)
+ same => n,Set(PG_ALLOWED=0)
+ same => n,Set(PG_DIAL_NUMBER=)
+ same => n,AGI(phone_guard.py,check,out)
+ same => n,GotoIf($[\"${{AGISTATUS}}\"!=\"SUCCESS\"]?blocked)
+ same => n,GotoIf($[\"${{PG_ALLOWED}}\"=\"1\" & \"${{PG_DIAL_NUMBER}}\"!=\"\"]?allowed:blocked)
  same => n(allowed),NoOp(Allowed outgoing ${{PG_NORMALIZED}} as ${{PG_DIAL_NUMBER}})
  same => n,Dial(PJSIP/${{PG_DIAL_NUMBER}}@provider,{timeout})
  same => n,Hangup()
@@ -384,8 +416,11 @@ exten => _.,1,NoOp(Phone Guard outgoing request to ${{EXTEN}})
 [from-provider]
 ; Only calls associated with the configured provider endpoint enter here.
 ; The caller number still has to match the incoming allowlist exactly.
+exten => h,1,NoOp(Phone Guard call ended)
 exten => _.,1,NoOp(Phone Guard incoming call from ${{CALLERID(num)}})
- same => n,AGI(phone_guard.py,check,in,${{CALLERID(num)}})
+ same => n,Set(PG_ALLOWED=0)
+ same => n,AGI(phone_guard.py,check,in,${{CALLERID(num-pres)}})
+ same => n,GotoIf($[\"${{AGISTATUS}}\"!=\"SUCCESS\"]?blocked)
  same => n,GotoIf($[\"${{PG_ALLOWED}}\"=\"1\"]?allowed:blocked)
  same => n(allowed),NoOp(Allowed incoming caller ${{PG_NORMALIZED}})
  same => n,Set(PG_PHONE_DIAL=${{PJSIP_DIAL_CONTACTS({ext})}})
@@ -425,24 +460,35 @@ def runtime_policy(config: dict[str, Any]) -> dict[str, Any]:
 
 def _atomic_write(path: Path, text: str, mode: int = 0o600) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.chmod(mode)
-    tmp.replace(path)
+    # NamedTemporaryFile creates the temporary file with private permissions.
+    # Never leave SIP credentials in a world-readable intermediate file.
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=f".{path.name}.", delete=False) as handle:
+            tmp = Path(handle.name)
+            handle.write(text)
+        tmp.chmod(mode)
+        tmp.replace(path)
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
-def render(options_path: str | Path) -> dict[str, Any]:
+def render(options_path: str | Path, *,
+           asterisk_dir: Path = Path("/etc/asterisk"),
+           runtime_dir: Path = Path("/data/phone_guard")) -> dict[str, Any]:
     with open(options_path, "r", encoding="utf-8") as handle:
         options = json.load(handle)
     if not isinstance(options, dict):
         raise ConfigError("options.json must contain a JSON object")
 
     config = validate_options(options)
-    _atomic_write(Path("/etc/asterisk/pjsip.conf"), build_pjsip(config))
-    _atomic_write(Path("/etc/asterisk/extensions.conf"), build_extensions(config))
-    _atomic_write(Path("/etc/asterisk/rtp.conf"), build_rtp(config))
+    _atomic_write(asterisk_dir / "pjsip.conf", build_pjsip(config))
+    _atomic_write(asterisk_dir / "extensions.conf", build_extensions(config))
+    _atomic_write(asterisk_dir / "rtp.conf", build_rtp(config))
     _atomic_write(
-        Path("/data/phone_guard/runtime.json"),
+        runtime_dir / "runtime.json",
         json.dumps(runtime_policy(config), ensure_ascii=False, indent=2) + "\n",
         mode=0o640,
     )

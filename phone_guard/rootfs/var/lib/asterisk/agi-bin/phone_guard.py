@@ -33,7 +33,9 @@ class AGI:
     def set_variable(self, name: str, value: str) -> None:
         safe = str(value).replace("\\", "\\\\").replace('"', '\\"')
         safe = safe.replace("\r", "").replace("\n", "")
-        self.command(f'SET VARIABLE {name} "{safe}"')
+        response = self.command(f'SET VARIABLE {name} "{safe}"')
+        if response != "200 result=1":
+            raise RuntimeError(f"Asterisk did not accept {name}")
 
 
 def main() -> int:
@@ -42,7 +44,15 @@ def main() -> int:
 
     action = sys.argv[1].lower() if len(sys.argv) > 1 else ""
     direction = sys.argv[2].lower() if len(sys.argv) > 2 else ""
-    raw_number = sys.argv[3] if len(sys.argv) > 3 else ""
+    # Read untrusted caller/extension values from the AGI environment, not
+    # comma-separated dialplan arguments which can truncate a malformed value.
+    raw_number = ""
+    if direction == "out":
+        raw_number = agi.environment.get("agi_extension", "")
+    elif direction == "in":
+        presentation = sys.argv[3] if len(sys.argv) > 3 else ""
+        if presentation in ("allowed", "allowed_not_screened", "allowed_passed_screen", "allowed_failed_screen"):
+            raw_number = agi.environment.get("agi_callerid", "")
 
     if action != "check":
         agi.set_variable("PG_ALLOWED", "0")
@@ -62,11 +72,12 @@ def main() -> int:
         agi.set_variable("PG_REASON", "policy_error")
         return 0
 
-    agi.set_variable("PG_ALLOWED", "1" if result.allowed else "0")
     agi.set_variable("PG_NORMALIZED", result.number)
     agi.set_variable("PG_DIAL_NUMBER", result.dial_number)
     agi.set_variable("PG_LABEL", result.label)
     agi.set_variable("PG_REASON", result.reason)
+    # Publish permission last, only once the destination and metadata are set.
+    agi.set_variable("PG_ALLOWED", "1" if result.allowed else "0")
 
     if policy.log_calls:
         try:
@@ -75,11 +86,14 @@ def main() -> int:
             print(f"Phone Guard audit logging failed: {exc}", file=sys.stderr)
 
     if policy.home_assistant_events or policy.home_assistant_sensors:
-        HomeAssistantReporter().report(
-            result,
-            send_event=policy.home_assistant_events,
-            update_sensors=policy.home_assistant_sensors,
-        )
+        try:
+            HomeAssistantReporter().report(
+                result,
+                send_event=policy.home_assistant_events,
+                update_sensors=policy.home_assistant_sensors,
+            )
+        except Exception as exc:
+            print(f"Phone Guard reporting failed: {exc}", file=sys.stderr)
 
     return 0
 

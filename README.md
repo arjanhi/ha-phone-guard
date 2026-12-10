@@ -56,9 +56,13 @@ troubleshooting guide.
 ## Local validation
 
 ```bash
+python3 -m pip install PyYAML
 python3 scripts/validate_repo.py
 python3 -m unittest discover -s tests -v
 ```
+
+CI also builds the container on amd64/aarch64 and performs a network-isolated
+Asterisk startup and AGI smoke test. See [TESTING.md](TESTING.md) for details.
 
 The code is MIT licensed. Asterisk is a separate GPL-licensed dependency
 installed from Alpine Linux inside the App image.

@@ -68,7 +68,7 @@ def normalize_number(raw: str | None, country_code: str = "31") -> str:
         compact = "+" + compact[2:]
 
     if compact.startswith("+"):
-        return compact if compact[1:].isdigit() else ""
+        return compact if re.fullmatch(r"\+[1-9][0-9]{0,14}", compact) else ""
 
     if not compact.isdigit():
         return ""
@@ -78,12 +78,12 @@ def normalize_number(raw: str | None, country_code: str = "31") -> str:
         return compact
 
     if compact.startswith("0"):
-        return f"+{country_code}{compact[1:]}"
-
-    if compact.startswith(country_code):
-        return f"+{compact}"
-
-    return compact
+        candidate = f"+{country_code}{compact[1:]}"
+    elif compact.startswith(country_code):
+        candidate = f"+{compact}"
+    else:
+        candidate = compact
+    return candidate if re.fullmatch(r"\+?[1-9][0-9]{0,14}", candidate) else ""
 
 
 def format_outbound_number(normalized: str, fmt: str, country_code: str) -> str:
@@ -121,14 +121,29 @@ class GuardPolicy:
     """Read-only runtime policy used by the AGI process."""
 
     def __init__(self, runtime: Mapping[str, Any]):
-        self.country_code = str(runtime.get("country_code", "31"))
-        self.outbound_format = str(runtime.get("outbound_format", "e164_plus"))
-        self.incoming = dict(runtime.get("incoming", {}))
-        self.outgoing = dict(runtime.get("outgoing", {}))
-        self.emergency = dict(runtime.get("emergency", {}))
-        self.log_calls = bool(runtime.get("log_calls", True))
-        self.home_assistant_events = bool(runtime.get("home_assistant_events", True))
-        self.home_assistant_sensors = bool(runtime.get("home_assistant_sensors", True))
+        if not isinstance(runtime, Mapping):
+            raise ValueError("Runtime policy must be an object")
+        self.country_code = runtime.get("country_code", "31")
+        if not isinstance(self.country_code, str) or not re.fullmatch(r"[1-9][0-9]{0,2}", self.country_code):
+            raise ValueError("Invalid country code in runtime policy")
+        self.outbound_format = runtime.get("outbound_format", "e164_plus")
+        if self.outbound_format not in ("e164_plus", "e164_no_plus", "national"):
+            raise ValueError("Invalid outbound format in runtime policy")
+        for field in ("incoming", "outgoing", "emergency"):
+            values = runtime.get(field)
+            if not isinstance(values, dict) or any(
+                not isinstance(number, str) or not number
+                or normalize_number(number, self.country_code) != number
+                or not isinstance(label, str)
+                for number, label in values.items()
+            ):
+                raise ValueError(f"Invalid {field} map in runtime policy")
+            setattr(self, field, dict(values))
+        for field in ("log_calls", "home_assistant_events", "home_assistant_sensors"):
+            value = runtime.get(field, True)
+            if type(value) is not bool:
+                raise ValueError(f"Invalid {field} in runtime policy")
+            setattr(self, field, value)
 
     @classmethod
     def from_file(cls, path: str | Path) -> "GuardPolicy":
@@ -164,7 +179,7 @@ class GuardPolicy:
             reason = "invalid_or_anonymous_number"
 
         dial_number = ""
-        if direction == "out" and number:
+        if direction == "out" and allowed:
             dial_number = format_outbound_number(
                 number, self.outbound_format, self.country_code
             )
