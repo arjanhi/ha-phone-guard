@@ -186,6 +186,11 @@ class ConfigurationSecurityTests(unittest.TestCase):
         self.assertIn('Set(PG_DIAL_NUMBER=)', plan)
         self.assertNotIn('check,out,${EXTEN}', plan)
 
+    def test_hangup_does_not_repeat_policy_check(self):
+        plan = build_extensions(validate_options(OPTIONS))
+        for section in plan.split('[from-')[1:]:
+            self.assertIn('exten => h,1,NoOp(Phone Guard call ended)', section)
+
     def test_bad_provider_matches(self):
         for value in (['0.0.0.0/0'], ['::/0'], ['0.0.0.0'], ['203.0.113.1/99'], ['*']):
             with self.subTest(value=value):

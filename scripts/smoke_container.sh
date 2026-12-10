@@ -12,7 +12,12 @@ cleanup() {
         echo "Smoke test failed; container logs:" >&2
         docker logs "$name" >&2 || true
     fi
+    # The App deliberately creates files owned by container users. Remove
+    # them as container root, even if the original container stopped.
     docker rm -f "$name" >/dev/null 2>&1 || true
+    docker run --rm --network none --user 0:0 --entrypoint /bin/sh \
+        --mount "type=bind,source=$tmp,target=/data" "$image" \
+        -c 'rm -rf /data/phone_guard /data/options.json' >/dev/null || true
     rm -rf "$tmp"
     return "$status"
 }
@@ -49,6 +54,14 @@ for _ in $(seq 1 45); do
     sleep 1
 done
 [[ $ready == true ]] || { echo 'Asterisk did not boot' >&2; exit 1; }
+
+# Test actual permissions with the same user as the AGI process, including
+# the deliberately restrictive mktemp (0700) bind-mounted parent directory.
+docker exec --user asterisk:asterisk "$name" /bin/sh -ec '
+    test -r /data/phone_guard/runtime.json
+    test ! -r /data/options.json
+    test -w /data/phone_guard
+'
 
 phone=$(docker exec "$name" asterisk -rx 'pjsip show endpoint 1001')
 provider=$(docker exec "$name" asterisk -rx 'pjsip show endpoint provider')

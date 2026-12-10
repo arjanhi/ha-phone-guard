@@ -8,7 +8,7 @@ python scripts/validate_repo.py
 python -m unittest discover -s tests -v
 ```
 
-The 0.1.1 release has 58 unit/regression test methods, including multiple
+The 0.1.1 release has 59 unit/regression test methods, including multiple
 subtests. These cover number normalization, allowlist isolation, malformed
 numbers/configuration, fail-closed runtime policy loading, the generated SIP
 and dialplan configuration, simulated AGI I/O, audit logging, and mocked Home
@@ -24,7 +24,8 @@ bash scripts/smoke_container.sh phone-guard:test
 Use `aarch64` for the ARM64 build. GitHub Actions runs the unit tests, Docker
 build and smoke test on native amd64 and ARM64 runners. The smoke test starts
 the actual image and Asterisk daemon, verifies both PJSIP endpoints and the
-restricted dialplan loaded, and exercises two real AGI decisions using local
+restricted dialplan loaded, verifies policy readability and private SIP options
+as the Asterisk user even with a 0700 data mount, and exercises two real AGI decisions using local
 channels. Its network is disabled and the provider is a dummy loopback address;
 no external phone calls are possible. It does not test a completed call or RTP.
 

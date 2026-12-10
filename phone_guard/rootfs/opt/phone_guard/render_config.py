@@ -400,6 +400,7 @@ clearglobalvars=no
 [from-phone]
 ; This is the only context reachable by the authenticated local SIP phone.
 ; Every destination goes through the Python exact allowlist before Dial().
+exten => h,1,NoOp(Phone Guard call ended)
 exten => _.,1,NoOp(Phone Guard outgoing request to ${{EXTEN}})
  same => n,Set(PG_ALLOWED=0)
  same => n,Set(PG_DIAL_NUMBER=)
@@ -415,6 +416,7 @@ exten => _.,1,NoOp(Phone Guard outgoing request to ${{EXTEN}})
 [from-provider]
 ; Only calls associated with the configured provider endpoint enter here.
 ; The caller number still has to match the incoming allowlist exactly.
+exten => h,1,NoOp(Phone Guard call ended)
 exten => _.,1,NoOp(Phone Guard incoming call from ${{CALLERID(num)}})
  same => n,Set(PG_ALLOWED=0)
  same => n,AGI(phone_guard.py,check,in,${{CALLERID(num-pres)}})
