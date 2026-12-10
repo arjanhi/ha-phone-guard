@@ -28,6 +28,11 @@ def send_invite(sock, caller):
     to_value = "<" + URI + ">"
 
     def send(method, destination):
+        # Offer PCMA/PCMU explicitly so no offerless-INVITE negotiation is needed.
+        body = ("v=0\r\n" "o=smoke 1 1 IN IP4 127.0.0.2\r\n"
+                "s=Phone Guard smoke\r\n" "c=IN IP4 127.0.0.2\r\n"
+                "t=0 0\r\n" "m=audio 20000 RTP/AVP 8 0\r\n"
+                "a=rtpmap:8 PCMA/8000\r\n" "a=rtpmap:0 PCMU/8000\r\n") if method == "INVITE" else ""
         lines = [
             f"{method} {URI} SIP/2.0",
             "Via: " + via,
@@ -37,17 +42,23 @@ def send_invite(sock, caller):
             "Call-ID: " + call_id,
             f"CSeq: 1 {method}",
             "Contact: <sip:provider@127.0.0.2:5062>",
-            "Content-Length: 0",
-            "", "",
         ]
-        sock.sendto("\r\n".join(lines).encode("ascii"), ASTERISK)
+        if body:
+            lines.append("Content-Type: application/sdp")
+        lines.extend([f"Content-Length: {len(body.encode('ascii'))}", "", ""])
+        sock.sendto(("\r\n".join(lines) + body).encode("ascii"), ASTERISK)
 
     send("INVITE", to_value)
-    deadline = time.monotonic() + 8
+    deadline = time.monotonic() + 15
+    retransmit = time.monotonic() + 1
+    provisional = False
     while time.monotonic() < deadline:
         try:
             data, _ = sock.recvfrom(65535)
         except socket.timeout:
+            if not provisional and time.monotonic() >= retransmit:
+                send("INVITE", to_value)
+                retransmit = time.monotonic() + 2
             continue
         message = data.decode("utf-8", errors="replace")
         if header(message, "Call-ID") != call_id:
@@ -56,7 +67,9 @@ def send_invite(sock, caller):
         if not match:
             continue
         status = int(match.group(1))
+        print(f"Received SIP {status} for {caller}", flush=True)
         if status < 200:
+            provisional = True
             continue
         # The local phone is intentionally not registered, so neither
         # incoming call should actually connect. Audit logs distinguish

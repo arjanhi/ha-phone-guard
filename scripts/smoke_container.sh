@@ -11,6 +11,7 @@ cleanup() {
     if (( status != 0 )); then
         echo "Smoke test failed; container logs:" >&2
         docker logs "$name" >&2 || true
+        docker exec "$name" sh -c 'test ! -f /data/phone_guard/calls.jsonl || cat /data/phone_guard/calls.jsonl' >&2 || true
     fi
     # The App deliberately creates files owned by container users. Remove
     # them as container root, even if the original container stopped.
@@ -38,6 +39,7 @@ Path(sys.argv[2]).write_text(json.dumps(options))
 PY
 
 docker run -d --name "$name" --network none \
+    --hostname phone-guard-smoke --add-host phone-guard-smoke:127.0.0.1 \
     --mount "type=bind,source=$tmp,target=/data" "$image" >/dev/null
 
 ready=false
@@ -76,7 +78,9 @@ grep -q 'phone_guard.py' <<< "$plan"
 
 # Send real SIP INVITEs from the configured provider's loopback address.
 # This exercises PJSIP endpoint identification as well as the incoming AGI.
+docker exec "$name" asterisk -rx 'pjsip set logger on'
 docker exec -i "$name" python3 - < "$root/scripts/smoke_incoming_sip.py"
+docker exec "$name" asterisk -rx 'pjsip set logger off'
 
 # Exercise the actual outgoing dialplan with local channels. Even the allowed
 # case can only attempt loopback, and does NOT need a successful SIP call.
