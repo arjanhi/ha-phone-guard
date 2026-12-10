@@ -55,7 +55,7 @@ configuration:
     description: Optioneel vast SIP From-domein dat sommige providers vereisen.
   provider_match:
     name: Provider bronadressen
-    description: Optionele provider-IP's/CIDR's/hostnames voor herkenning van inkomende SIP.
+    description: Vertrouwde provider-IP's/CIDR's/hostnames voor inkomende SIP. Leeg gebruikt provider_host DNS.
   outbound_format:
     name: Uitgaand nummerformaat
     description: Formaat dat na whitelistcontrole naar de provider wordt gestuurd.

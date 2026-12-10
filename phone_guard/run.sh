@@ -9,6 +9,8 @@ python3 /opt/phone_guard/render_config.py /data/options.json
 
 # The AGI process runs with the Asterisk user and needs read/write access only
 # to Phone Guard's runtime/log directory, not to the raw provider credentials.
+# Asterisk also needs to create its SQLite AstDB in astdbdir.
+chown asterisk:asterisk /var/lib/asterisk
 chown -R asterisk:asterisk \
   /data/phone_guard \
   /var/log/asterisk \

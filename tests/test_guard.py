@@ -109,7 +109,7 @@ class RenderTests(unittest.TestCase):
         pjsip = build_pjsip(config)
         self.assertIn("context=from-phone", pjsip)
         self.assertIn("context=from-provider", pjsip)
-        self.assertIn("line=yes", pjsip)
+        self.assertIn("line=no", pjsip)
         self.assertIn("match=203.0.113.10", pjsip)
 
     def test_generated_dialplan_checks_before_dial(self):

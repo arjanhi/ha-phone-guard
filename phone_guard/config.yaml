@@ -1,5 +1,5 @@
 name: "Phone Guard"
-version: "0.1.0"
+version: "0.1.1"
 slug: "phone_guard"
 description: >-
   Asterisk/PJSIP phone gateway with exact incoming and outgoing number allowlists.
@@ -47,7 +47,7 @@ options:
   home_assistant_events: true
   home_assistant_sensors: true
 schema:
-  country_code: "match(^[0-9]{1,4}$)"
+  country_code: "match(^[1-9][0-9]{0,2}$)"
   sip_listen_port: port
   rtp_port_start: "int(1024,65535)"
   rtp_port_end: "int(1024,65535)"

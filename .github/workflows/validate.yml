@@ -3,22 +3,46 @@ name: Validate
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
         with:
-          python-version: "3.13"
-      - run: python -m pip install PyYAML
-      - run: python scripts/validate_repo.py
-      - run: python -m unittest discover -s tests -v
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install validation dependencies
+        run: python -m pip install PyYAML
+      - name: Validate repository
+        run: |
+          python scripts/validate_repo.py
+          python -m compileall -q phone_guard/rootfs/opt phone_guard/rootfs/var/lib/asterisk/agi-bin
+          bash -n phone_guard/run.sh
+          bash -n scripts/smoke_container.sh
+      - name: Unit and regression tests
+        run: python -m unittest discover -s tests -v
       - name: Build App image
-        run: >-
-          docker build
-          --build-arg BUILD_VERSION=0.1.0
-          --build-arg BUILD_ARCH=amd64
-          -t phone-guard:test
-          phone_guard
+        env:
+          BUILD_ARCH: ${{ matrix.arch }}
+        run: |
+          VERSION=$(python -c 'import yaml; print(yaml.safe_load(open("phone_guard/config.yaml"))["version"])')
+          docker build --build-arg BUILD_VERSION="$VERSION" --build-arg BUILD_ARCH="$BUILD_ARCH" -t phone-guard:test phone_guard
+      - name: Start real Asterisk and test isolated call decisions
+        run: bash scripts/smoke_container.sh phone-guard:test
