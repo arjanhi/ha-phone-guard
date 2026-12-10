@@ -1,0 +1,82 @@
+configuration:
+  country_code:
+    name: Landcode
+    description: Alleen cijfers, bijvoorbeeld 31 voor Nederland.
+  sip_listen_port:
+    name: SIP-luisterpoort
+    description: UDP-poort op de Home Assistant-host voor Asterisk/PJSIP.
+  rtp_port_start:
+    name: Begin RTP-poortbereik
+    description: Eerste UDP-mediapoort die Asterisk gebruikt.
+  rtp_port_end:
+    name: Einde RTP-poortbereik
+    description: Laatste UDP-mediapoort die Asterisk gebruikt.
+  local_networks:
+    name: Lokale netwerken
+    description: CIDR-netwerken die PJSIP voor NAT als lokaal behandelt.
+  external_signaling_address:
+    name: Extern SIP-adres
+    description: Optioneel publiek IP/hostname voor SIP achter NAT.
+  external_media_address:
+    name: Extern media-adres
+    description: Optioneel publiek IP/hostname dat in SDP wordt geadverteerd.
+  phone_extension:
+    name: Telefoonextensie
+    description: SIP-gebruikersnaam/extensie van je lokale IP-telefoon.
+  phone_password:
+    name: Telefoonwachtwoord
+    description: Gebruik een uniek wachtwoord van minimaal 12 tekens.
+  provider_host:
+    name: SIP-providerhost
+    description: "Registrar/trunk-host zonder sip:-prefix of poort."
+  provider_port:
+    name: SIP-providerpoort
+    description: UDP-SIP-poort van de provider.
+  provider_registration:
+    name: Registreren bij provider
+    description: Schakel REGISTER in voor een normale SIP-account.
+  provider_auth_enabled:
+    name: Provider-authenticatie
+    description: Gebruik digest-authenticatie voor REGISTER en/of uitgaande INVITE.
+  provider_username:
+    name: Provider-gebruikersnaam
+    description: Account/user-part die de provider gebruikt.
+  provider_auth_username:
+    name: Provider-authenticatiegebruikersnaam
+    description: Optionele afwijkende digest-gebruikersnaam; leeg gebruikt provider-gebruikersnaam.
+  provider_password:
+    name: Provider-wachtwoord
+    description: SIP-providerwachtwoord; niet gebruikt wanneer authenticatie uit staat.
+  provider_from_user:
+    name: Provider From-user
+    description: Optionele vaste SIP From-user die sommige providers vereisen.
+  provider_from_domain:
+    name: Provider From-domein
+    description: Optioneel vast SIP From-domein dat sommige providers vereisen.
+  provider_match:
+    name: Provider bronadressen
+    description: Optionele provider-IP's/CIDR's/hostnames voor herkenning van inkomende SIP.
+  outbound_format:
+    name: Uitgaand nummerformaat
+    description: Formaat dat na whitelistcontrole naar de provider wordt gestuurd.
+  call_timeout_seconds:
+    name: Beltijd
+    description: Maximaal aantal seconden dat Dial laat overgaan.
+  incoming_numbers:
+    name: Toegestane inkomende nummers
+    description: Exacte whitelist van bellers na nummernormalisatie.
+  outgoing_numbers:
+    name: Toegestane uitgaande nummers
+    description: Exacte whitelist van bestemmingen na nummernormalisatie.
+  emergency_numbers:
+    name: Nood-/speciale nummers
+    description: Extra toegestane uitgaande nummers; 112 staat standaard ingesteld.
+  log_calls:
+    name: Gesprekslog opslaan
+    description: Schrijf beslissingen naar /data/phone_guard/calls.jsonl.
+  home_assistant_events:
+    name: Home Assistant-events sturen
+    description: Vuur phone_guard_call af bij iedere gespreksbeslissing.
+  home_assistant_sensors:
+    name: Laatste-oproep-sensoren maken
+    description: Werk tijdelijke Home Assistant-sensorstatussen bij met recente gesprekken.

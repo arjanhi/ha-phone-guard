@@ -1,0 +1,36 @@
+{
+  "country_code": "31",
+  "sip_listen_port": 5060,
+  "rtp_port_start": 10000,
+  "rtp_port_end": 10020,
+  "local_networks": ["192.168.1.0/24"],
+  "external_signaling_address": "",
+  "external_media_address": "",
+  "phone_extension": "1001",
+  "phone_password": "correct-horse-battery-staple",
+  "provider_host": "sip.example.net",
+  "provider_port": 5060,
+  "provider_registration": true,
+  "provider_auth_enabled": true,
+  "provider_username": "31201234567",
+  "provider_auth_username": "",
+  "provider_password": "provider-secret",
+  "provider_from_user": "31201234567",
+  "provider_from_domain": "sip.example.net",
+  "provider_match": ["203.0.113.10"],
+  "outbound_format": "e164_plus",
+  "call_timeout_seconds": 60,
+  "incoming_numbers": [
+    {"name": "Jan", "number": "06 12345678"}
+  ],
+  "outgoing_numbers": [
+    {"name": "Jan", "number": "+31612345678"},
+    {"name": "Huisarts", "number": "0209876543"}
+  ],
+  "emergency_numbers": [
+    {"name": "Emergency", "number": "112"}
+  ],
+  "log_calls": true,
+  "home_assistant_events": true,
+  "home_assistant_sensors": true
+}

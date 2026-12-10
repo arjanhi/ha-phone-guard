@@ -1,0 +1,22 @@
+#!/usr/bin/with-contenv bashio
+set -euo pipefail
+
+bashio::log.info "Rendering Phone Guard configuration..."
+
+mkdir -p /data/phone_guard /var/log/asterisk /var/run/asterisk /var/spool/asterisk
+
+python3 /opt/phone_guard/render_config.py /data/options.json
+
+# The AGI process runs with the Asterisk user and needs read/write access only
+# to Phone Guard's runtime/log directory, not to the raw provider credentials.
+chown -R asterisk:asterisk \
+  /data/phone_guard \
+  /var/log/asterisk \
+  /var/run/asterisk \
+  /var/spool/asterisk
+
+chown root:asterisk /etc/asterisk/pjsip.conf /etc/asterisk/extensions.conf /etc/asterisk/rtp.conf
+chmod 0640 /etc/asterisk/pjsip.conf /etc/asterisk/extensions.conf /etc/asterisk/rtp.conf
+
+bashio::log.info "Starting Asterisk..."
+exec asterisk -f -U asterisk -G asterisk -vvv

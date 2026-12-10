@@ -1,0 +1,82 @@
+configuration:
+  country_code:
+    name: Country calling code
+    description: Digits only, for example 31 for the Netherlands.
+  sip_listen_port:
+    name: SIP listen port
+    description: UDP port on the Home Assistant host used by Asterisk/PJSIP.
+  rtp_port_start:
+    name: RTP port range start
+    description: First UDP media port used by Asterisk.
+  rtp_port_end:
+    name: RTP port range end
+    description: Last UDP media port used by Asterisk.
+  local_networks:
+    name: Local networks
+    description: CIDR networks treated as local by PJSIP NAT handling.
+  external_signaling_address:
+    name: External signaling address
+    description: Optional public IP/hostname advertised for SIP when behind NAT.
+  external_media_address:
+    name: External media address
+    description: Optional public IP/hostname advertised in SDP when behind NAT.
+  phone_extension:
+    name: Phone extension
+    description: SIP username/extension used by your local IP phone.
+  phone_password:
+    name: Phone password
+    description: Use a unique password of at least 12 characters.
+  provider_host:
+    name: SIP provider host
+    description: "Registrar/trunk host without sip: prefix or port."
+  provider_port:
+    name: SIP provider port
+    description: UDP SIP port at the provider.
+  provider_registration:
+    name: Register to provider
+    description: Enable outbound REGISTER for a normal username/password SIP account.
+  provider_auth_enabled:
+    name: Provider authentication
+    description: Use digest authentication for REGISTER and/or outbound INVITE.
+  provider_username:
+    name: Provider username
+    description: Account/user part used by the provider.
+  provider_auth_username:
+    name: Provider authentication username
+    description: Optional alternate digest username; blank uses provider username.
+  provider_password:
+    name: Provider password
+    description: SIP provider password. Not used when provider authentication is disabled.
+  provider_from_user:
+    name: Provider From user
+    description: Optional explicit SIP From user required by some providers.
+  provider_from_domain:
+    name: Provider From domain
+    description: Optional explicit SIP From domain required by some providers.
+  provider_match:
+    name: Provider source matches
+    description: Optional provider IPs/CIDRs/hostnames for inbound endpoint identification.
+  outbound_format:
+    name: Outbound number format
+    description: Format sent to the provider after allowlist checking.
+  call_timeout_seconds:
+    name: Ring timeout
+    description: Maximum number of seconds for Dial before giving up.
+  incoming_numbers:
+    name: Allowed incoming numbers
+    description: Exact caller allowlist after normalization.
+  outgoing_numbers:
+    name: Allowed outgoing numbers
+    description: Exact destination allowlist after normalization.
+  emergency_numbers:
+    name: Emergency/special numbers
+    description: Additional outbound numbers allowed by default; 112 is preconfigured.
+  log_calls:
+    name: Write call audit log
+    description: Append call decisions to /data/phone_guard/calls.jsonl.
+  home_assistant_events:
+    name: Send Home Assistant events
+    description: Fire phone_guard_call for each call decision.
+  home_assistant_sensors:
+    name: Create last-call sensors
+    description: Update temporary Home Assistant sensor states for recent calls.
